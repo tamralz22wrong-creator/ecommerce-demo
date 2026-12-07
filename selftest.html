@@ -1,0 +1,71 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>selftest</title></head><body>
+<iframe id="f" style="width:1200px;height:900px" src="about:blank"></iframe>
+<pre id="out">running</pre>
+<script>
+var out = [];
+var f = document.getElementById('f');
+function log(m){ out.push(m); document.getElementById('out').textContent = out.join('\n'); }
+function nav(url){ return new Promise(function(res){ f.onload = function(){ setTimeout(res, 400); }; f.src = url; }); }
+function doc(){ return f.contentDocument; }
+function win(){ return f.contentWindow; }
+function type(el, v){ el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); }
+function click(el){ el.dispatchEvent(new MouseEvent('click', {bubbles:true})); }
+
+(async function(){
+  try {
+    localStorage.clear();
+    await nav('index.html');
+    var cards = doc().querySelectorAll('.product-card');
+    log('1 cards=' + cards.length);
+    var imgs = Array.prototype.slice.call(doc().querySelectorAll('.product-card img'));
+    var loaded = imgs.filter(function(i){ return i.complete && i.naturalWidth > 0; });
+    log('2 images loaded=' + loaded.length + '/' + imgs.length + ' first=' + (imgs[0] && imgs[0].getAttribute('src')));
+
+    type(doc().getElementById('search-input'), 'سماعة');
+    await new Promise(function(r){ setTimeout(r, 300); });
+    log('3 search "سماعة" cards=' + doc().querySelectorAll('.product-card').length + ' count="' + doc().getElementById('result-count').textContent + '"');
+
+    type(doc().getElementById('search-input'), '');
+    await new Promise(function(r){ setTimeout(r, 200); });
+    click(doc().querySelector('[data-category="clothes"]'));
+    await new Promise(function(r){ setTimeout(r, 300); });
+    log('4 category clothes cards=' + doc().querySelectorAll('.product-card').length + ' heading="' + doc().getElementById('result-heading').textContent + '"');
+
+    click(doc().querySelector('[data-category=""]'));
+    var sort = doc().getElementById('sort');
+    sort.value = 'price_asc'; sort.dispatchEvent(new Event('change', {bubbles:true}));
+    await new Promise(function(r){ setTimeout(r, 300); });
+    log('5 sort price_asc first="' + doc().querySelector('.product-card .price').textContent + '"');
+
+    await nav('product.html?id=1');
+    log('6 product page title="' + doc().querySelector('.detail-title, h1').textContent.trim() + '"');
+    click(doc().querySelector('#buy-form button[type=submit]'));
+    await new Promise(function(r){ setTimeout(r, 200); });
+    log('7 badge after add=' + doc().querySelector('[data-cart-count]').textContent + ' cart=' + localStorage.getItem('eyad-demo-cart'));
+
+    await nav('product.html?id=2');
+    doc().getElementById('quantity').value = '2';
+    click(doc().querySelector('#buy-form button[type=submit]'));
+    await new Promise(function(r){ setTimeout(r, 200); });
+    log('8 cart now=' + localStorage.getItem('eyad-demo-cart'));
+
+    await nav('cart.html');
+    log('9 cart rows=' + doc().querySelectorAll('.cart-row').length);
+    var body = doc().body.innerText.replace(/\s+/g,' ');
+    log('10 cart text: ' + body.slice(0, 400));
+
+    await nav('checkout.html');
+    var form = doc().getElementById('checkout-form');
+    form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    await new Promise(function(r){ setTimeout(r, 200); });
+    log('11 invalid errors: name="' + doc().getElementById('error-name').textContent + '" phone="' + doc().getElementById('error-phone').textContent + '" addr="' + doc().getElementById('error-address').textContent + '"');
+    doc().getElementById('customer_name').value = 'محمد طارق';
+    doc().getElementById('phone').value = '01027096876';
+    doc().getElementById('address').value = 'المنيا، شارع الجمهورية، عمارة 12';
+    form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    await new Promise(function(r){ setTimeout(r, 600); });
+    log('12 after valid submit url=' + f.contentWindow.location.pathname + ' text: ' + doc().body.innerText.replace(/\s+/g,' ').slice(0,300));
+    log('DONE');
+  } catch (e) { log('ERROR ' + e.message + ' @ ' + (e.stack||'').split('\n')[1]); }
+})();
+</script></body></html>
